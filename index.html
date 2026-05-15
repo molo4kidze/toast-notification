@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Toast Notification — TaskFlow</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Inter', -apple-system, sans-serif;
+    background: #f5f5f5;
+    min-height: 100vh;
+    color: #1a1a1a;
+  }
+
+  /* --- App shell --- */
+  .app-shell {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 40px 24px;
+  }
+
+  .app-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 24px;
+    background: #fff;
+    border-radius: 12px;
+    margin-bottom: 24px;
+    border: 1px solid #e5e5e5;
+  }
+
+  .app-header h1 {
+    font-size: 18px;
+    font-weight: 600;
+    color: #1a1a1a;
+  }
+
+  .btn {
+    padding: 10px 20px;
+    border-radius: 8px;
+    border: none;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    background: #1a1a1a;
+    color: #fff;
+  }
+
+  .btn:hover { background: #333; }
+  .btn:active { transform: scale(0.97); }
+
+  /* --- Board --- */
+  .app-board {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  .app-column {
+    background: #fff;
+    border-radius: 12px;
+    padding: 16px;
+    border: 1px solid #e5e5e5;
+    min-height: 340px;
+  }
+
+  .app-column-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  .app-column-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .app-column-count {
+    font-size: 12px;
+    font-weight: 500;
+    color: #aaa;
+    background: #f5f5f5;
+    padding: 2px 8px;
+    border-radius: 10px;
+  }
+
+  .app-card {
+    background: #fafafa;
+    border: 1px solid #ebebeb;
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 8px;
+    font-size: 14px;
+    color: #444;
+    cursor: grab;
+    transition: all 0.15s;
+    position: relative;
+  }
+
+  .app-card:hover {
+    border-color: #d1d5db;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+  }
+
+  .app-card:active { cursor: grabbing; }
+
+  .app-card.dragging {
+    opacity: 0.4;
+  }
+
+  .app-card-title {
+    font-weight: 500;
+    margin-bottom: 4px;
+  }
+
+  .app-card-meta {
+    font-size: 12px;
+    color: #9ca3af;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .app-card-tag {
+    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-weight: 500;
+  }
+
+  .tag-bug { background: #fef2f2; color: #ef4444; }
+  .tag-feature { background: #ecfdf5; color: #00a854; }
+  .tag-design { background: #eff6ff; color: #3b82f6; }
+  .tag-infra { background: #f5f3ff; color: #7c3aed; }
+
+  /* Drop zone */
+  .app-column.drag-over {
+    background: #f8fafc;
+    border-color: #3b82f6;
+    border-style: dashed;
+  }
+
+  /* --- Modal --- */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 5000;
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.2s;
+  }
+
+  .modal-overlay.open {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .modal {
+    background: #fff;
+    border-radius: 16px;
+    width: 480px;
+    max-width: 90vw;
+    box-shadow: 0 24px 48px rgba(0,0,0,0.16);
+    transform: translateY(20px) scale(0.97);
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .modal-overlay.open .modal {
+    transform: translateY(0) scale(1);
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 24px 0;
+  }
+
+  .modal-header h2 {
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .modal-close {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #9ca3af;
+    transition: all 0.15s;
+  }
+
+  .modal-close:hover { background: #f3f4f6; color: #6b7280; }
+
+  .modal-body {
+    padding: 20px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .form-group label {
+    font-size: 13px;
+    font-weight: 500;
+    color: #374151;
+  }
+
+  .form-group label .required {
+    color: #ef4444;
+  }
+
+  .form-input {
+    padding: 10px 12px;
+    border: 1px solid #e5e5e5;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 14px;
+    color: #1a1a1a;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  .form-input:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+  }
+
+  .form-input.error {
+    border-color: #ef4444;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1);
+  }
+
+  .form-error {
+    font-size: 12px;
+    color: #ef4444;
+    display: none;
+  }
+
+  .form-error.visible {
+    display: block;
+  }
+
+  .form-input-select {
+    padding: 10px 12px;
+    border: 1px solid #e5e5e5;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 14px;
+    color: #1a1a1a;
+    outline: none;
+    background: #fff;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+
+  .form-input-select:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+  }
+
+  textarea.form-input {
+    min-height: 80px;
+    resize: vertical;
+  }
+
+  .modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 0 24px 20px;
+  }
+
+  .btn-secondary {
+    padding: 10px 20px;
+    border-radius: 8px;
+    border: 1px solid #e5e5e5;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    background: #fff;
+    color: #374151;
+    transition: all 0.15s;
+  }
+
+  .btn-secondary:hover { background: #f9fafb; }
+
+  .btn-primary {
+    padding: 10px 20px;
+    border-radius: 8px;
+    border: none;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    background: #1a1a1a;
+    color: #fff;
+    transition: all 0.15s;
+  }
+
+  .btn-primary:hover { background: #333; }
+  .btn-primary:active { transform: scale(0.97); }
+
+  .btn-primary:disabled {
+    background: #d1d5db;
+    cursor: not-allowed;
+  }
+
+  /* --- Toast container --- */
+  .toast-container {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 9999;
+    pointer-events: none;
+  }
+
+  /* --- Toast --- */
+  .toast {
+    width: 380px;
+    background: #fff;
+    border-radius: 12px;
+    border: 1px solid #e5e5e5;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08), 0 1px 4px rgba(0, 0, 0, 0.04);
+    display: flex;
+    gap: 12px;
+    padding: 16px;
+    position: relative;
+    overflow: hidden;
+    pointer-events: all;
+    animation: toast-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    touch-action: pan-x;
+    user-select: none;
+    cursor: grab;
+    transition: box-shadow 0.15s;
+  }
+
+  .toast:active { cursor: grabbing; }
+  .toast.dragging { transition: none; }
+
+  .toast.removing {
+    animation: toast-out 0.25s cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+
+  @keyframes toast-in {
+    from { opacity: 0; transform: translateX(100%); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  @keyframes toast-out {
+    from { opacity: 1; transform: translateX(0); }
+    to { opacity: 0; transform: translateX(100%); }
+  }
+
+  .toast-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .toast-icon svg { width: 20px; height: 20px; }
+
+  .toast.success .toast-icon { background: #ecfdf5; color: #00a854; }
+  .toast.error .toast-icon { background: #fef2f2; color: #ef4444; }
+  .toast.warning .toast-icon { background: #fffbeb; color: #f59e0b; }
+  .toast.info .toast-icon { background: #eff6ff; color: #3b82f6; }
+
+  .toast-content { flex: 1; min-width: 0; }
+
+  .toast-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #1a1a1a;
+    margin-bottom: 4px;
+    line-height: 1.3;
+  }
+
+  .toast-body {
+    font-size: 13px;
+    color: #6b7280;
+    line-height: 1.45;
+    margin-bottom: 10px;
+  }
+
+  .toast-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    border: none;
+    background: none;
+    padding: 0;
+    font-family: inherit;
+    transition: opacity 0.15s;
+  }
+
+  .toast-action:hover { opacity: 0.7; }
+  .toast-action svg { width: 14px; height: 14px; }
+
+  .toast.success .toast-action { color: #00a854; }
+  .toast.error .toast-action { color: #ef4444; }
+  .toast.warning .toast-action { color: #d97706; }
+  .toast.info .toast-action { color: #3b82f6; }
+
+  .toast-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #9ca3af;
+    transition: all 0.15s;
+  }
+
+  .toast-close:hover { background: #f3f4f6; color: #6b7280; }
+  .toast-close svg { width: 16px; height: 16px; }
+
+  .toast-progress {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 3px;
+    border-radius: 0 0 12px 12px;
+  }
+
+  .toast.success .toast-progress { background: #00a854; }
+  .toast.error .toast-progress { background: #ef4444; }
+  .toast.warning .toast-progress { background: #f59e0b; }
+  .toast.info .toast-progress { background: #3b82f6; }
+
+  /* --- Collapsed stack --- */
+  .toast-stack-collapsed {
+    width: 380px;
+    background: #fff;
+    border-radius: 12px;
+    border: 1px solid #e5e5e5;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08), 0 1px 4px rgba(0, 0, 0, 0.04);
+    padding: 12px 16px;
+    pointer-events: all;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    transition: background 0.15s;
+    animation: toast-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  .toast-stack-collapsed:hover { background: #fafafa; }
+  .toast-stack-collapsed.removing {
+    animation: toast-out 0.25s cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+
+  .toast-stack-label { font-size: 13px; font-weight: 500; color: #6b7280; }
+
+  .toast-stack-actions { display: flex; gap: 8px; }
+
+  .toast-stack-expand,
+  .toast-stack-dismiss {
+    font-size: 13px;
+    font-weight: 500;
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    padding: 0;
+  }
+
+  .toast-stack-expand { color: #3b82f6; }
+  .toast-stack-expand:hover { opacity: 0.7; }
+  .toast-stack-dismiss { color: #9ca3af; }
+  .toast-stack-dismiss:hover { color: #6b7280; }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <div class="app-header">
+    <h1>TaskFlow</h1>
+    <button class="btn" onclick="openModal()">+ Создать задачу</button>
+  </div>
+
+  <div class="app-board" id="board">
+    <div class="app-column" data-column="backlog">
+      <div class="app-column-header">
+        <span class="app-column-title">Бэклог</span>
+        <span class="app-column-count" data-count>3</span>
+      </div>
+      <div class="app-card" draggable="true" data-id="1">
+        <div class="app-card-title">Настроить CI/CD пайплайн</div>
+        <div class="app-card-meta">
+          <span class="app-card-tag tag-infra">Infra</span>
+          А. Петров
+        </div>
+      </div>
+      <div class="app-card" draggable="true" data-id="2">
+        <div class="app-card-title">Обновить зависимости</div>
+        <div class="app-card-meta">
+          <span class="app-card-tag tag-infra">Infra</span>
+          М. Козлов
+        </div>
+      </div>
+      <div class="app-card" draggable="true" data-id="3">
+        <div class="app-card-title">Добавить фильтр по дате</div>
+        <div class="app-card-meta">
+          <span class="app-card-tag tag-feature">Feature</span>
+          Не назначен
+        </div>
+      </div>
+    </div>
+
+    <div class="app-column" data-column="in-progress">
+      <div class="app-column-header">
+        <span class="app-column-title">В работе</span>
+        <span class="app-column-count" data-count>2</span>
+      </div>
+      <div class="app-card" draggable="true" data-id="4">
+        <div class="app-card-title">Редизайн профиля</div>
+        <div class="app-card-meta">
+          <span class="app-card-tag tag-design">Design</span>
+          Е. Сидорова
+        </div>
+      </div>
+      <div class="app-card" draggable="true" data-id="5">
+        <div class="app-card-title">Фикс утечки памяти</div>
+        <div class="app-card-meta">
+          <span class="app-card-tag tag-bug">Bug</span>
+          А. Петров
+        </div>
+      </div>
+    </div>
+
+    <div class="app-column" data-column="done">
+      <div class="app-column-header">
+        <span class="app-column-title">Готово</span>
+        <span class="app-column-count" data-count>2</span>
+      </div>
+      <div class="app-card" draggable="true" data-id="6">
+        <div class="app-card-title">Фикс авторизации</div>
+        <div class="app-card-meta">
+          <span class="app-card-tag tag-bug">Bug</span>
+          М. Козлов
+        </div>
+      </div>
+      <div class="app-card" draggable="true" data-id="7">
+        <div class="app-card-title">Новый онбординг</div>
+        <div class="app-card-meta">
+          <span class="app-card-tag tag-design">Design</span>
+          Е. Сидорова
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Create task modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Новая задача</h2>
+      <button class="modal-close" onclick="closeModal()">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Название <span class="required">*</span></label>
+        <input class="form-input" type="text" id="taskTitle" placeholder="Что нужно сделать?">
+        <span class="form-error" id="titleError">Обязательное поле</span>
+      </div>
+      <div class="form-group">
+        <label>Описание</label>
+        <textarea class="form-input" id="taskDesc" placeholder="Подробности задачи..."></textarea>
+      </div>
+      <div class="form-group">
+        <label>Тип</label>
+        <select class="form-input-select" id="taskType">
+          <option value="feature">Feature</option>
+          <option value="bug">Bug</option>
+          <option value="design">Design</option>
+          <option value="infra">Infra</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Исполнитель</label>
+        <select class="form-input-select" id="taskAssignee">
+          <option value="">Не назначен</option>
+          <option value="petrov">А. Петров</option>
+          <option value="kozlov">М. Козлов</option>
+          <option value="sidorova">Е. Сидорова</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal()">Отмена</button>
+      <button class="btn-primary" id="createBtn" onclick="createTask()">Создать задачу</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer" role="status" aria-live="polite" aria-relevant="additions removals"></div>
+
+<script>
+const ICONS = {
+  success: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10.5l3 3 5.5-6.5"/></svg>',
+  error: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 6v5"/><circle cx="10" cy="14" r="0.5" fill="currentColor"/></svg>',
+  warning: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 6v5"/><circle cx="10" cy="14" r="0.5" fill="currentColor"/></svg>',
+  info: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="6" r="0.5" fill="currentColor"/><path d="M10 9v5"/></svg>',
+  arrow: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7h10m-4-4l4 4-4 4"/></svg>',
+  close: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>'
+};
+
+const TOASTS_DATA = {
+  success: {
+    title: 'Задача успешно создана',
+    body: 'Вы можете перейти к её редактированию или назначить исполнителя.',
+    action: 'Перейти к задаче'
+  },
+  error: {
+    title: 'Не удалось создать задачу',
+    body: 'Сервер не отвечает. Попробуйте повторить действие позже.',
+    action: 'Повторить'
+  },
+  warning: {
+    title: 'Задача создана без исполнителя',
+    body: 'Назначьте исполнителя, чтобы задача появилась в спринте.',
+    action: 'Назначить'
+  },
+  info: {
+    title: 'Задача перемещена',
+    body: 'Исполнитель получит уведомление об изменении статуса.',
+    action: 'Открыть задачу'
+  }
+};
+
+const COLUMN_NAMES = {
+  'backlog': 'Бэклог',
+  'in-progress': 'В работе',
+  'done': 'Готово'
+};
+
+const TAG_CLASSES = {
+  feature: 'tag-feature',
+  bug: 'tag-bug',
+  design: 'tag-design',
+  infra: 'tag-infra'
+};
+
+const ASSIGNEE_NAMES = {
+  '': 'Не назначен',
+  'petrov': 'А. Петров',
+  'kozlov': 'М. Козлов',
+  'sidorova': 'Е. Сидорова'
+};
+
+// --- Modal ---
+const overlay = document.getElementById('modalOverlay');
+const titleInput = document.getElementById('taskTitle');
+const titleError = document.getElementById('titleError');
+
+function openModal() {
+  overlay.classList.add('open');
+  titleInput.value = '';
+  document.getElementById('taskDesc').value = '';
+  document.getElementById('taskType').value = 'feature';
+  document.getElementById('taskAssignee').value = '';
+  titleInput.classList.remove('error');
+  titleError.classList.remove('visible');
+  setTimeout(() => titleInput.focus(), 200);
+}
+
+function closeModal() {
+  overlay.classList.remove('open');
+}
+
+overlay.addEventListener('click', (e) => {
+  if (e.target === overlay) closeModal();
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeModal();
+});
+
+let nextId = 8;
+let simulateError = false;
+
+function createTask() {
+  const title = titleInput.value.trim();
+
+  if (!title) {
+    titleInput.classList.add('error');
+    titleError.classList.add('visible');
+    showToast('warning', {
+      title: 'Заполните обязательные поля',
+      body: 'Название задачи не может быть пустым.',
+      action: null
+    });
+    return;
+  }
+
+  // Simulate random server error (every 3rd task)
+  if (simulateError) {
+    simulateError = false;
+    showToast('error');
+    return;
+  }
+
+  const type = document.getElementById('taskType').value;
+  const assignee = document.getElementById('taskAssignee').value;
+
+  // Add card to backlog
+  const backlog = document.querySelector('[data-column="backlog"]');
+  const card = document.createElement('div');
+  card.className = 'app-card';
+  card.draggable = true;
+  card.dataset.id = nextId++;
+  card.innerHTML = `
+    <div class="app-card-title">${title}</div>
+    <div class="app-card-meta">
+      <span class="app-card-tag ${TAG_CLASSES[type]}">${type.charAt(0).toUpperCase() + type.slice(1)}</span>
+      ${ASSIGNEE_NAMES[assignee]}
+    </div>
+  `;
+  backlog.appendChild(card);
+  setupCardDrag(card);
+  updateCounts();
+
+  closeModal();
+
+  if (!assignee) {
+    showToast('warning', {
+      title: 'Задача создана без исполнителя',
+      body: 'Назначьте исполнителя, чтобы задача появилась в спринте.',
+      action: 'Назначить'
+    });
+  } else {
+    showToast('success');
+  }
+
+  // Next creation will simulate error
+  simulateError = true;
+}
+
+// --- Drag & Drop cards ---
+let draggedCard = null;
+
+function setupCardDrag(card) {
+  card.addEventListener('dragstart', (e) => {
+    draggedCard = card;
+    card.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+  });
+
+  card.addEventListener('dragend', () => {
+    card.classList.remove('dragging');
+    draggedCard = null;
+    document.querySelectorAll('.app-column').forEach(col => col.classList.remove('drag-over'));
+  });
+}
+
+document.querySelectorAll('.app-card').forEach(setupCardDrag);
+
+document.querySelectorAll('.app-column').forEach(col => {
+  col.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    col.classList.add('drag-over');
+  });
+
+  col.addEventListener('dragleave', () => {
+    col.classList.remove('drag-over');
+  });
+
+  col.addEventListener('drop', (e) => {
+    e.preventDefault();
+    col.classList.remove('drag-over');
+    if (!draggedCard) return;
+
+    const fromColumn = draggedCard.parentElement.dataset.column;
+    const toColumn = col.dataset.column;
+
+    if (fromColumn === toColumn) return;
+
+    col.appendChild(draggedCard);
+    updateCounts();
+
+    const taskName = draggedCard.querySelector('.app-card-title').textContent;
+    showToast('info', {
+      title: `Задача перемещена в «${COLUMN_NAMES[toColumn]}»`,
+      body: `«${taskName}» — исполнитель получит уведомление.`,
+      action: 'Открыть задачу'
+    });
+  });
+});
+
+function updateCounts() {
+  document.querySelectorAll('.app-column').forEach(col => {
+    const count = col.querySelectorAll('.app-card').length;
+    col.querySelector('[data-count]').textContent = count;
+  });
+}
+
+// --- Toast system ---
+const DURATION = 6000;
+const MAX_VISIBLE = 3;
+const container = document.getElementById('toastContainer');
+const toasts = [];
+let collapsedEl = null;
+
+function showToast(type, custom) {
+  const data = custom || TOASTS_DATA[type];
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.setAttribute('role', 'alert');
+  el.setAttribute('aria-live', 'assertive');
+
+  const actionHtml = data.action
+    ? `<button class="toast-action" tabindex="0">${data.action} ${ICONS.arrow}</button>`
+    : '';
+
+  el.innerHTML = `
+    <div class="toast-icon" aria-hidden="true">${ICONS[type]}</div>
+    <div class="toast-content">
+      <div class="toast-title">${data.title}</div>
+      <div class="toast-body">${data.body}</div>
+      ${actionHtml}
+    </div>
+    <button class="toast-close" aria-label="Закрыть уведомление" tabindex="0">${ICONS.close}</button>
+    <div class="toast-progress" style="width: 100%" aria-hidden="true"></div>
+  `;
+
+  const t = { el, type, remaining: DURATION, start: 0, raf: 0, visible: true };
+
+  const visibleCount = toasts.filter(x => x.visible).length;
+
+  if (visibleCount >= MAX_VISIBLE) {
+    t.visible = false;
+    toasts.push(t);
+    updateStack();
+  } else {
+    toasts.push(t);
+    if (collapsedEl) {
+      container.insertBefore(el, collapsedEl);
+    } else {
+      container.appendChild(el);
+    }
+    startTimer(t);
+  }
+
+  if (t.visible) {
+    el.querySelector('.toast-close').addEventListener('click', () => dismissToast(t));
+
+    el.addEventListener('mouseenter', () => {
+      cancelAnimationFrame(t.raf);
+      t.remaining = t.remaining - (Date.now() - t.start);
+    });
+
+    el.addEventListener('mouseleave', () => {
+      t.start = Date.now();
+      startTimer(t);
+    });
+
+    setupDrag(t);
+  }
+
+  return t;
+}
+
+function startTimer(t) {
+  t.start = Date.now();
+  const progress = t.el.querySelector('.toast-progress');
+
+  function tick() {
+    const elapsed = Date.now() - t.start;
+    const pct = Math.max(0, 1 - elapsed / t.remaining);
+    progress.style.width = (pct * 100) + '%';
+    if (pct <= 0) { dismissToast(t); return; }
+    t.raf = requestAnimationFrame(tick);
+  }
+
+  t.raf = requestAnimationFrame(tick);
+}
+
+function dismissToast(t) {
+  cancelAnimationFrame(t.raf);
+  t.el.classList.add('removing');
+  t.el.addEventListener('animationend', () => {
+    t.el.remove();
+    removeFromList(t);
+  });
+}
+
+function removeFromList(t) {
+  const idx = toasts.indexOf(t);
+  if (idx !== -1) toasts.splice(idx, 1);
+  updateStack();
+}
+
+function setupDrag(t) {
+  let startX = 0, currentX = 0, dragging = false;
+
+  function onDown(e) {
+    if (e.target.closest('.toast-close') || e.target.closest('.toast-action')) return;
+    startX = e.clientX || e.touches[0].clientX;
+    dragging = true;
+    t.el.classList.add('dragging');
+    cancelAnimationFrame(t.raf);
+  }
+
+  function onMove(e) {
+    if (!dragging) return;
+    const x = e.clientX || e.touches[0].clientX;
+    currentX = Math.max(0, x - startX);
+    t.el.style.transform = `translateX(${currentX}px)`;
+    t.el.style.opacity = Math.max(0, 1 - currentX / 300);
+  }
+
+  function onUp() {
+    if (!dragging) return;
+    dragging = false;
+    t.el.classList.remove('dragging');
+    if (currentX > 120) {
+      dismissToast(t);
+    } else {
+      t.el.style.transform = '';
+      t.el.style.opacity = '';
+      t.start = Date.now();
+      startTimer(t);
+    }
+    currentX = 0;
+  }
+
+  t.el.addEventListener('mousedown', onDown);
+  document.addEventListener('mousemove', onMove);
+  document.addEventListener('mouseup', onUp);
+  t.el.addEventListener('touchstart', onDown, { passive: true });
+  document.addEventListener('touchmove', onMove, { passive: true });
+  document.addEventListener('touchend', onUp);
+}
+
+function updateStack() {
+  const hidden = toasts.filter(t => !t.visible);
+
+  if (collapsedEl && hidden.length === 0) {
+    collapsedEl.classList.add('removing');
+    const ref = collapsedEl;
+    ref.addEventListener('animationend', () => ref.remove());
+    collapsedEl = null;
+  }
+
+  if (hidden.length > 0 && !collapsedEl) {
+    createCollapsed(hidden.length);
+  } else if (hidden.length > 0 && collapsedEl) {
+    collapsedEl.querySelector('.toast-stack-label').textContent =
+      `и ещё ${hidden.length} ${pluralize(hidden.length)}`;
+  }
+}
+
+function pluralize(n) {
+  if (n === 1) return 'уведомление';
+  if (n >= 2 && n <= 4) return 'уведомления';
+  return 'уведомлений';
+}
+
+function createCollapsed(count) {
+  collapsedEl = document.createElement('div');
+  collapsedEl.className = 'toast-stack-collapsed';
+  collapsedEl.innerHTML = `
+    <span class="toast-stack-label">и ещё ${count} ${pluralize(count)}</span>
+    <div class="toast-stack-actions">
+      <button class="toast-stack-expand">Показать</button>
+      <button class="toast-stack-dismiss">Скрыть все</button>
+    </div>
+  `;
+  collapsedEl.querySelector('.toast-stack-expand').addEventListener('click', expandAll);
+  collapsedEl.querySelector('.toast-stack-dismiss').addEventListener('click', dismissAll);
+  container.appendChild(collapsedEl);
+}
+
+function expandAll() {
+  toasts.filter(t => !t.visible).forEach(t => {
+    t.visible = true;
+    container.insertBefore(t.el, collapsedEl);
+    startTimer(t);
+  });
+  if (collapsedEl) {
+    collapsedEl.classList.add('removing');
+    const ref = collapsedEl;
+    ref.addEventListener('animationend', () => ref.remove());
+    collapsedEl = null;
+  }
+}
+
+function dismissAll() {
+  [...toasts].forEach(t => dismissToast(t));
+}
+</script>
+
+</body>
+</html>
